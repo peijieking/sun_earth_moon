@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>太阳地球月亮运动模拟</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: #000;
+            overflow: hidden;
+            font-family: Arial, sans-serif;
+        }
+
+        #canvas {
+            display: block;
+            cursor: crosshair;
+        }
+
+        .controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            text-align: center;
+        }
+
+        .speed-control {
+            margin-top: 10px;
+        }
+
+        #speedSlider {
+            width: 200px;
+            margin: 0 10px;
+        }
+
+        .tooltip {
+            position: absolute;
+            background-color: rgba(0, 0, 0, 0.8);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 14px;
+            pointer-events: none;
+            display: none;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+    <div class="controls">
+        <div>速度控制</div>
+        <div class="speed-control">
+            <input type="range" id="speedSlider" min="0" max="100" value="10">
+            <span id="speedValue">10%</span>
+        </div>
+    </div>
+    <div class="tooltip" id="tooltip"></div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const tooltip = document.getElementById('tooltip');
+        const speedSlider = document.getElementById('speedSlider');
+        const speedValue = document.getElementById('speedValue');
+
+        // 设置画布大小
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        // 星星数组
+        const stars = [];
+        for (let i = 0; i < 200; i++) {
+            stars.push({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                radius: Math.random() * 1.5,
+                brightness: Math.random() * 0.8 + 0.2,
+                flickerSpeed: Math.random() * 0.02 + 0.005
+            });
+        }
+
+        // 天体参数
+        const sun = {
+            x: canvas.width / 2,
+            y: canvas.height / 2,
+            radius: 50,
+            color: '#FDB813',
+            glowColor: 'rgba(253, 184, 19, 0.8)'
+        };
+
+        const earth = {
+            x: 0,
+            y: 0,
+            radius: 15,
+            color: '#1E90FF',
+            glowColor: 'rgba(30, 144, 255, 0.7)',
+            distance: 150,
+            angle: 0,
+            speed: 0.005
+        };
+
+        const moon = {
+            x: 0,
+            y: 0,
+            radius: 8,
+            color: '#C0C0C0',
+            glowColor: 'rgba(192, 192, 192, 0.6)',
+            distance: 30,
+            angle: 0,
+            speed: 0.02
+        };
+
+        let animationSpeed = 1;
+
+        // 更新速度
+        speedSlider.addEventListener('input', (e) => {
+            const value = e.target.value;
+            speedValue.textContent = value + '%';
+            animationSpeed = value / 10;
+        });
+
+        // 检查鼠标是否在天体上
+        function isMouseOver(x, y, radius, mouseX, mouseY) {
+            const dx = x - mouseX;
+            const dy = y - mouseY;
+            return Math.sqrt(dx * dx + dy * dy) <= radius;
+        }
+
+        let mouseX = 0;
+        let mouseY = 0;
+
+        canvas.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+
+            // 检查是否悬停在太阳上
+            if (isMouseOver(sun.x, sun.y, sun.radius, mouseX, mouseY)) {
+                showTooltip(mouseX, mouseY, '太阳\n半径: 50px\n温度: 约5500°C');
+                return;
+            }
+
+            // 检查是否悬停在地球上
+            if (isMouseOver(earth.x, earth.y, earth.radius, mouseX, mouseY)) {
+                showTooltip(mouseX, mouseY, '地球\n半径: 15px\n距离太阳: 150px\n公转周期: 365天');
+                return;
+            }
+
+            // 检查是否悬停在月亮上
+            if (isMouseOver(moon.x, moon.y, moon.radius, mouseX, mouseY)) {
+                showTooltip(mouseX, mouseY, '月亮\n半径: 8px\n距离地球: 30px\n公转周期: 27.3天');
+                return;
+            }
+
+            // 没有悬停在任何天体上
+            hideTooltip();
+        });
+
+        canvas.addEventListener('mouseleave', hideTooltip);
+
+        function showTooltip(x, y, content) {
+            tooltip.style.display = 'block';
+            tooltip.style.left = x + 10 + 'px';
+            tooltip.style.top = y + 10 + 'px';
+            tooltip.textContent = content;
+        }
+
+        function hideTooltip() {
+            tooltip.style.display = 'none';
+        }
+
+        // 绘制星星
+        function drawStars() {
+            stars.forEach(star => {
+                star.brightness += star.flickerSpeed;
+                if (star.brightness > 1 || star.brightness < 0.2) {
+                    star.flickerSpeed *= -1;
+                }
+
+                ctx.beginPath();
+                ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 255, 255, ${star.brightness})`;
+                ctx.fill();
+            });
+        }
+
+        // 绘制发光天体
+        function drawGlowingBody(x, y, radius, color, glowColor) {
+            // 绘制光晕
+            ctx.beginPath();
+            ctx.arc(x, y, radius * 2, 0, Math.PI * 2);
+            const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius * 2);
+            gradient.addColorStop(0, glowColor);
+            gradient.addColorStop(0.5, glowColor.replace(/0\.\d+/, '0.3'));
+            gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = gradient;
+            ctx.fill();
+
+            // 绘制天体
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            ctx.fillStyle = color;
+            ctx.fill();
+        }
+
+        // 绘制轨道
+        function drawOrbit(centerX, centerY, radius) {
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+        }
+
+        // 更新天体位置
+        function updateCelestialBodies() {
+            // 更新地球位置
+            earth.x = sun.x + earth.distance * Math.cos(earth.angle);
+            earth.y = sun.y + earth.distance * Math.sin(earth.angle);
+            earth.angle += earth.speed * animationSpeed;
+
+            // 更新月亮位置
+            moon.x = earth.x + moon.distance * Math.cos(moon.angle);
+            moon.y = earth.y + moon.distance * Math.sin(moon.angle);
+            moon.angle += moon.speed * animationSpeed;
+        }
+
+        // 绘制所有天体
+        function drawCelestialBodies() {
+            // 绘制太阳
+            drawGlowingBody(sun.x, sun.y, sun.radius, sun.color, sun.glowColor);
+
+            // 绘制地球轨道
+            drawOrbit(sun.x, sun.y, earth.distance);
+
+            // 绘制地球
+            drawGlowingBody(earth.x, earth.y, earth.radius, earth.color, earth.glowColor);
+
+            // 绘制月亮轨道
+            drawOrbit(earth.x, earth.y, moon.distance);
+
+            // 绘制月亮
+            drawGlowingBody(moon.x, moon.y, moon.radius, moon.color, moon.glowColor);
+        }
+
+        // 动画循环
+        function animate() {
+            // 清空画布
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 绘制星星
+            drawStars();
+
+            // 更新天体位置
+            updateCelestialBodies();
+
+            // 绘制天体
+            drawCelestialBodies();
+
+            // 请求下一帧动画
+            requestAnimationFrame(animate);
+        }
+
+        // 开始动画
+        animate();
+    </script>
+</body>
+</html>
