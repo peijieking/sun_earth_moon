@@ -1,0 +1,16 @@
+{
+  "name": "solar-system-simulator",
+  "version": "1.0.0",
+  "description": "Interactive Sun-Earth-Moon motion simulation",
+  "scripts": {
+    "dev": "python -m http.server 53005",
+    "build": "mkdir -p build && cp src/index.html build/",
+    "test": "npx playwright test"
+  },
+  "keywords": ["solar-system", "simulation", "interactive"],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "@playwright/test": "^1.40.0"
+  }
+}
